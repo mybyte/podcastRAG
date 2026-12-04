@@ -37,7 +37,8 @@ Before you start the app, review the LLM builder in the agent source, plus `agen
 
 - Set `LLM_API_KEY` if you did not provide one during `agentengine create`
 - Set `DATA_MONGO_URI` to the Atlas cluster that holds `podcasts_demo`; the
-  `search_podcasts` tool reads transcripts from it
+  `find_episodes` and `search_podcasts` tools read from it. The cluster needs
+  the two search indexes described in the repository root `README.md`
 - Leave `MONGODB_URI` empty for `agentengine dev` so platform state lives in the
   local MongoDB container; set it only when running against your own MongoDB
   deployment

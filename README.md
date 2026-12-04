@@ -12,7 +12,7 @@ The podcast data is in the `podcasts_demo` database on MongoDB Atlas:
 - `transcript_view` and `transcribed_episodes` are views over `posts` that contain only transcribed episodes, so the agent never sees episodes it can't search.
 - `transcript_chunks` holds the transcript passages, with their speakers and start times.
 
-Search uses Atlas Search's `vectorSearch` operator against the `default` index. The index maps transcript chunks and episode summaries as `autoEmbed` fields (`voyage-4-large`), so Atlas generates the embeddings and the agent has no embedding code.
+Search uses Atlas Search's `vectorSearch` operator against an index named `default` on `transcript_chunks` and on `transcript_view`. Both indexes map their text as `autoEmbed` fields (`voyage-4-large`), so Atlas generates the embeddings and the agent has no embedding code. The definitions are in [Search Indexes](#search-indexes).
 
 Tools never accept episode URLs from the model. Each episode in a tool result gets a short `episode_id` (1–999) that stays the same for the whole conversation, and `search_podcasts` rejects any ID that hasn't appeared in an earlier result. This stops the model from inventing episodes. The mapping is stored per session in `lexrag.session_episodes` on the platform MongoDB and expires 30 days after the session last saw a new episode.
 
@@ -27,9 +27,70 @@ Tools never accept episode URLs from the model. Each episode in a tool result ge
 
 All four tools run in the tool sandbox, as configured in [`agents/lexrag/agent.yaml`](agents/lexrag/agent.yaml). The memory tools need `features.memory: true`, which is on in this project.
 
+## Search Indexes
+
+The agent needs two Atlas Search indexes in `podcasts_demo`, both named `default`, because the tools look up the index by that name. The definitions below match the indexes deployed on the demo cluster. Both use `"dynamic": false`, so only the listed fields are searchable.
+
+### `transcript_chunks`
+
+Used by `search_podcasts`.
+
+```javascript
+db.getSiblingDB("podcasts_demo").transcript_chunks.createSearchIndex("default", {
+  mappings: {
+    dynamic: false,
+    fields: {
+      chunk: [
+        { type: "string" },
+        { type: "autoEmbed", model: "voyage-4-large", modality: "text", similarity: "cosine" }
+      ],
+      date: { type: "date" },
+      parent_id: { type: "token" },
+      speakers: { type: "token" }
+    }
+  }
+});
+```
+
+- `chunk` as `autoEmbed` is the field `search_podcasts` searches by meaning.
+- `speakers` and `parent_id` must be `token` fields, because the speaker and episode filters use the `equals` operator. `parent_id` holds the episode URL.
+- The `chunk` string mapping and `date` aren't used by the current tools.
+
+### `transcript_view`
+
+Used by `find_episodes`. This index is created on the `transcript_view` view rather than on `posts`, so it only covers episodes that have a transcript.
+
+```javascript
+db.getSiblingDB("podcasts_demo").transcript_view.createSearchIndex("default", {
+  analyzer: "lucene.english",
+  searchAnalyzer: "lucene.english",
+  mappings: {
+    dynamic: false,
+    fields: {
+      date: { type: "date" },
+      description: { type: "string" },
+      extracted_participants: {
+        type: "document",
+        fields: {
+          name: { type: "string" },
+          description: { type: "string" }
+        }
+      },
+      participants: [{ type: "string" }, { type: "token" }],
+      speakers: { type: "string" },
+      summary: { type: "autoEmbed", model: "voyage-4-large", modality: "text", similarity: "cosine" }
+    }
+  }
+});
+```
+
+- `summary` as `autoEmbed` is the field `find_episodes` searches when given a topic.
+- `participants` and `extracted_participants.name` must be `string` fields, because guest lookups match them with the `text` operator, both on their own and as a filter on topic searches.
+- `date`, `description`, `extracted_participants.description`, `speakers`, and the `participants` token mapping aren't used by the current tools. Listing the most recent episodes sorts on `date` without using the index.
+
 ## Getting Started
 
-You need the [`agentengine` CLI](https://www.mongodb.com/docs/agentengine) and an Atlas cluster that holds the `podcasts_demo` database.
+You need the [`agentengine` CLI](https://www.mongodb.com/docs/agentengine) and an Atlas cluster that holds the `podcasts_demo` database with the two [search indexes](#search-indexes).
 
 ```bash
 cd agents/lexrag

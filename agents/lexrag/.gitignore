@@ -18,7 +18,4 @@ __pycache__/
 .coverage
 htmlcov/
 .DS_Store
-
-# Template locks are dev artifacts here; CI resolves fresh under the cooldown policy.
-uv.lock
 .env.*

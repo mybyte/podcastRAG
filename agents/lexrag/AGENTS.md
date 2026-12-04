@@ -48,11 +48,13 @@ The Playground UI is at `http://localhost:3000`. Stop the stack with `agentengin
 
 ## Deploy
 
-If memory is enabled, use `--project-scope` for `LLM_API_KEY` so extraction can read it, and set `VOYAGE_API_KEY` at project scope too.
+Memory is enabled, so `LLM_API_KEY` and `VOYAGE_API_KEY` must be project-scoped (the default) for extraction to read them. The tools also need `DATA_MONGO_URI`.
 
 ```bash
 agentengine init
-agentengine secret set LLM_API_KEY --workspace-scope
+agentengine secret set LLM_API_KEY
+agentengine secret set VOYAGE_API_KEY
+agentengine secret set DATA_MONGO_URI
 agentengine build
 agentengine deploy
 ```
